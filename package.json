@@ -1,0 +1,11 @@
+{
+  "name": "wa-reader",
+  "version": "1.0.0",
+  "description": "Read-only WhatsApp contact + live message logger",
+  "main": "index.js",
+  "scripts": { "start": "node index.js" },
+  "dependencies": {
+    "qrcode-terminal": "^0.12.0",
+    "whatsapp-web.js": "^1.26.0"
+  }
+}
