@@ -13,16 +13,23 @@ const MESSAGES = path.join(OUT, 'wa_messages.csv');
 
 const esc = (v) => `"${String(v ?? '').replace(/"/g, '""').replace(/\r?\n/g, ' ')}"`;
 const row = (arr) => arr.map(esc).join(',') + '\n';
-const norm = (id) => '+' + String(id).split('@')[0]; // 919876543210@c.us -> +919876543210
+// A space inside the number stops Excel showing it as 9.2E+11.
+// +919876543210 -> +91 9876543210
+const showNumber = (num) => {
+  const d = num.slice(1);
+  const i = d.length > 10 ? d.length - 10 : 3;
+  return `+${d.slice(0, i)} ${d.slice(i)}`;
+};
 
-if (!fs.existsSync(CONTACTS)) fs.writeFileSync(CONTACTS, row(['number', 'saved_name', 'profile_name', 'status']));
-if (!fs.existsSync(MESSAGES)) fs.writeFileSync(MESSAGES, row(['time', 'direction', 'number', 'name', 'text']));
+// the leading ﻿ makes Excel read Tamil names and emoji correctly
+if (!fs.existsSync(CONTACTS)) fs.writeFileSync(CONTACTS, '﻿' + row(['number', 'saved_name', 'profile_name', 'status']));
+if (!fs.existsSync(MESSAGES)) fs.writeFileSync(MESSAGES, '﻿' + row(['time', 'direction', 'number', 'name', 'text']));
 
 const known = new Set();
 // load already-known numbers
 fs.readFileSync(CONTACTS, 'utf8').split('\n').slice(1).forEach((l) => {
   const m = l.match(/^"([^"]*)"/);
-  if (m) known.add(m[1]);
+  if (m) known.add(m[1].replace(/\s/g, ''));
 });
 
 const client = new Client({
@@ -71,7 +78,7 @@ client.on('ready', async () => {
     if (known.has(num)) continue;
     known.add(num);
     // c.name = name saved in your phone; c.pushname = their own WhatsApp profile name
-    fs.appendFileSync(CONTACTS, row([num, c.name || '', c.pushname || '', c.isMyContact ? 'saved' : 'unknown']));
+    fs.appendFileSync(CONTACTS, row([showNumber(num), c.name || '', c.pushname || '', c.isMyContact ? 'saved' : 'unknown']));
     added++;
   }
   if (unresolved) console.log(`Skipped ${unresolved} entries with no resolvable phone number`);
@@ -91,11 +98,11 @@ async function logMessage(msg, direction) {
       name = c.name || c.pushname || '';
       if (!known.has(num)) {
         known.add(num);
-        fs.appendFileSync(CONTACTS, row([num, c.name || '', c.pushname || '', 'unknown - needs review']));
+        fs.appendFileSync(CONTACTS, row([showNumber(num), c.name || '', c.pushname || '', 'unknown - needs review']));
         console.log('New unknown contact:', num, c.pushname || '');
       }
     }
-    fs.appendFileSync(MESSAGES, row([new Date(msg.timestamp * 1000).toISOString(), direction, num, name, msg.body]));
+    fs.appendFileSync(MESSAGES, row([new Date(msg.timestamp * 1000).toISOString(), direction, showNumber(num), name, msg.body]));
   } catch (e) {
     console.error('log error:', e.message);
   }
